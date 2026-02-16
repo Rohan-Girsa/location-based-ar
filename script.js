@@ -1,94 +1,97 @@
 var PLACES = [
   { name: "Chest 1", lat: 28.411978, lng: 77.109146 },
-  // { name: "Chest 2", lat: 28.412189, lng: 77.109486 },
-  // { name: "Chest 3", lat: 28.41236, lng: 77.109199 },
-  // { name: "Chest 4", lat: 28.412559, lng: 77.109104 },
-  // { name: "Chest 5", lat: 28.409375, lng: 77.109199 },
-  // { name: "Chest 6", lat: 28.437229, lng: 77.101551 },
-  // { name: "Chest 7", lat: 28.632479, lng: 77.086509 },
-  // { name: "Chest 8", lat: 28.681455, lng: 77.054366 },
-  // { name: "Chest 9", lat: 28.816395, lng: 84.46389 },
+  { name: "Chest 2", lat: 28.412189, lng: 77.109486 },
+  { name: "Chest 3", lat: 28.41236, lng: 77.109199 },
+  { name: "Chest 4", lat: 28.412559, lng: 77.109104 },
+  { name: "Chest 5", lat: 28.409375, lng: 77.109199 },
+  { name: "Chest 6", lat: 28.437229, lng: 77.101551 },
+  { name: "Chest 7", lat: 28.632479, lng: 77.086509 },
+  { name: "Chest 8", lat: 28.681455, lng: 77.054366 },
+  { name: "Chest 9", lat: 28.816395, lng: 84.46389 },
 ];
 
-var MODEL_URL   = "./assets/treasure-chest/tc-2.glb";
+var MODEL_URL = "./assets/treasure-chest/tc-2.glb";
 var MODEL_SCALE = "4.5 2.0 2.8";
-var MUSIC_URL   = "./assets/background.mp3";
-var GLOW_URL    = "./assets/yellow-glow.png";
-var REWARD_URL  = "./assets/reward.png";
+var MUSIC_URL = "./assets/background.mp3";
+var GLOW_URL = "./assets/yellow-glow.png";
+var REWARD_URL = "./assets/reward.png";
 
-var ANIM_INDEX      = 0;
+var ANIM_INDEX = 0;
 var ANIM_START_TIME = 0.75;
-var ANIM_END_TIME   = null;
+var ANIM_END_TIME = null;
 
-var SPIN_SPEED    = 0.01;
+var SPIN_SPEED = 0.01;
 var ZOOM_DISTANCE = 8.5;
 var ZOOM_DURATION = 0.6;
-var RETURN_DELAY  = 5.0;   // reward visible for 5 seconds before chest returns
+var RETURN_DELAY = 5.0;   // reward visible for 5 seconds before chest returns
 
 // ── Glow config ───────────────────────────────────────────────────────────────
 // depthTest:false makes it render ON TOP of the chest walls so it's visible
 // inside the chest box. Position in model-local units (before entity scale).
 // MODEL_SCALE y=2.0 → local Y 0.25 × 2.0 = 0.5 world units = mid-chest height.
-var GLOW_LOCAL_Y  = 0.25;    // model-local Y: centre of chest interior
-var GLOW_LOCAL_SZ = 0.55;    // model-local size (keeps it inside the box)
-var GLOW_FADE_IN  = 0.4;
+var GLOW_LOCAL_Y = 0.25;    // model-local Y: centre of chest interior
+var GLOW_LOCAL_Z = 0.2;     // slightly back inside the chest
+var GLOW_LOCAL_SZ = 0.85;   // bigger glow (was 0.55)
+var GLOW_FADE_IN = 0.4;
 var GLOW_FADE_OUT = 0.5;
 
 // ── Reward config (model-local units) ────────────────────────────────────────
-// Phase 1 "squeeze":  starts at Y=0.15, Z=0 (inside box), scale 0→1, moves to front face
-var REWARD_SQUEEZE_START_Y  = 0.15;   // Y inside chest (model-local)
-var REWARD_SQUEEZE_START_SZ = 0.05;   // starts tiny (squeeze feel)
-var REWARD_SQUEEZE_END_SZ   = 0.65;   // full size when it pops out
-var REWARD_SQUEEZE_DUR      = 0.55;   // seconds to grow out of chest
+// Phase 1 "squeeze":  starts DEEP INSIDE chest (positive Z), grows and emerges forward
+var REWARD_SQUEEZE_START_Y = 0.15;   // Y inside chest cavity (model-local)
+var REWARD_SQUEEZE_START_Z = 0.35;   // START INSIDE: positive Z = inside/behind chest front
+var REWARD_SQUEEZE_END_Z = 0;        // END AT: chest opening (Z=0)
+var REWARD_SQUEEZE_START_SZ = 0.05;  // starts tiny (squeeze feel)
+var REWARD_SQUEEZE_END_SZ = 1.1;     // Reduced size: more reasonable (was 1.6)
+var REWARD_SQUEEZE_DUR = 0.6;        // seconds to grow and emerge from chest
 
-// Phase 2 "arc":  pops upward in a small arc
-var REWARD_ARC_PEAK_Y       = 1.1;    // how high it arcs (model-local)
-var REWARD_ARC_FWD_Z        = -0.5;   // forward (toward camera) at peak
-var REWARD_ARC_DUR          = 0.45;   // seconds to reach peak
+// Phase 2 "arc":  pops upward in a small arc and continues forward
+var REWARD_ARC_PEAK_Y = 1.3;         // how high it arcs (model-local)
+var REWARD_ARC_FWD_Z = -0.4;         // forward (toward camera) at peak
+var REWARD_ARC_DUR = 0.45;           // seconds to reach peak
 
 // Phase 3 "fall":  drops down to ground in front of chest
-var REWARD_LAND_Y           = 0.05;   // just above ground (model-local)
-var REWARD_LAND_Z           = -0.9;   // in front of chest (toward camera)
-var REWARD_FALL_DUR         = 0.35;
+var REWARD_LAND_Y = 0.25;            // above ground to remain visible
+var REWARD_LAND_Z = -0.8;            // in front of chest (toward camera)
+var REWARD_FALL_DUR = 0.35;
 
 // Phase 4 "bounce": one quick bounce
-var REWARD_BOUNCE_H         = 0.2;
-var REWARD_BOUNCE_DUR       = 0.28;
+var REWARD_BOUNCE_H = 0.3;
+var REWARD_BOUNCE_DUR = 0.28;
 
 // Phase 5 "settle": gentle bob while reward is visible
 // stays until RETURN_DELAY fires
 
 // Phase 6 "fadeOut"
-var REWARD_FADEOUT_DUR      = 0.5;
+var REWARD_FADEOUT_DUR = 0.5;
 
 // ─────────────────────────────────────────────────────────────────────────────
 AFRAME.registerComponent("chest-spin", {
 
   init: function () {
     var self = this;
-    var el   = this.el;
+    var el = this.el;
 
-    self._mixer  = null;
+    self._mixer = null;
     self._action = null;
-    self._state  = "idle";
+    self._state = "idle";
 
     self._zoomElapsed = 0;
     self._waitElapsed = 0;
-    self._localOrigin     = null;
+    self._localOrigin = null;
     self._localZoomTarget = null;
-    self._localZoomed     = null;
+    self._localZoomed = null;
 
-    self._glowEl   = null;
+    self._glowEl = null;
     self._rewardEl = null;
 
-    self._glowPhase   = "off";
+    self._glowPhase = "off";
     self._glowElapsed = 0;
 
-    self._rewardPhase   = "off";
+    self._rewardPhase = "off";
     self._rewardElapsed = 0;
 
     el.addEventListener("model-loaded", function () {
-      var mesh  = el.getObject3D("mesh");
+      var mesh = el.getObject3D("mesh");
       var clips = (mesh && mesh.animations) || [];
       if (!clips.length) {
         var mdl = el.components["gltf-model"] && el.components["gltf-model"].model;
@@ -96,10 +99,10 @@ AFRAME.registerComponent("chest-spin", {
       }
       if (!clips.length) { console.warn("[chest-spin] No animations"); return; }
 
-      self._mixer  = new THREE.AnimationMixer(mesh);
-      var clip     = clips[ANIM_INDEX] || clips[0];
+      self._mixer = new THREE.AnimationMixer(mesh);
+      var clip = clips[ANIM_INDEX] || clips[0];
       self._action = self._mixer.clipAction(clip);
-      self._action.loop              = THREE.LoopOnce;
+      self._action.loop = THREE.LoopOnce;
       self._action.clampWhenFinished = true;
 
       self._mixer.addEventListener("finished", function () {
@@ -110,12 +113,12 @@ AFRAME.registerComponent("chest-spin", {
       console.log("[chest-spin] Ready:", clip.name, clip.duration.toFixed(2) + "s");
     });
 
-    ["mousedown","touchstart","touchmove","touchend"].forEach(function (evt) {
+    ["mousedown", "touchstart", "touchmove", "touchend"].forEach(function (evt) {
       el.addEventListener(evt, function (e) { e.stopPropagation(); });
     });
   },
 
-  setGlow:   function (el) { this._glowEl   = el; },
+  setGlow: function (el) { this._glowEl = el; },
   setReward: function (el) { this._rewardEl = el; },
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -124,8 +127,8 @@ AFRAME.registerComponent("chest-spin", {
     if (this._state !== "idle" && this._state !== "done") return;
     if (!this._mixer || !this._action) { console.warn("[chest-spin] Not ready"); return; }
 
-    var el     = this.el;
-    var scene  = document.querySelector("a-scene");
+    var el = this.el;
+    var scene = document.querySelector("a-scene");
     var camera = scene && scene.camera;
     if (!camera) return;
 
@@ -139,9 +142,9 @@ AFRAME.registerComponent("chest-spin", {
     el.object3D.rotation.set(0, Math.atan2(dir.x, dir.z), 0);
 
     var toCamera = new THREE.Vector3().subVectors(camWP, chestWP);
-    var move     = Math.max(0, toCamera.length() - ZOOM_DISTANCE);
-    var wTarget  = chestWP.clone().addScaledVector(toCamera.normalize(), move);
-    var parent   = el.object3D.parent;
+    var move = Math.max(0, toCamera.length() - ZOOM_DISTANCE);
+    var wTarget = chestWP.clone().addScaledVector(toCamera.normalize(), move);
+    var parent = el.object3D.parent;
     if (parent) wTarget.applyMatrix4(new THREE.Matrix4().copy(parent.matrixWorld).invert());
     this._localZoomTarget = wTarget;
 
@@ -195,14 +198,15 @@ AFRAME.registerComponent("chest-spin", {
   // ── Reward ────────────────────────────────────────────────────────────────
   _startReward: function () {
     if (!this._rewardEl) return;
-    this._rewardPhase   = "squeeze";
+    this._rewardPhase = "squeeze";
     this._rewardElapsed = 0;
     this._rewardEl.setAttribute("visible", true);
     this._rewardEl.setAttribute("opacity", 1);
     this._rewardEl.object3D.scale.set(
       REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ);
+    // START DEEP INSIDE chest cavity at positive Z
     this._rewardEl.setAttribute("position",
-      "0 " + REWARD_SQUEEZE_START_Y + " 0");
+      "0 " + REWARD_SQUEEZE_START_Y + " " + REWARD_SQUEEZE_START_Z);
   },
 
   _killReward: function () {
@@ -218,33 +222,34 @@ AFRAME.registerComponent("chest-spin", {
     var t, et, y, z, sz;
 
     if (this._rewardPhase === "squeeze") {
-      // Grows from tiny to full size while moving slightly upward — "squeezing out"
-      t  = Math.min(this._rewardElapsed / REWARD_SQUEEZE_DUR, 1);
+      // Grows from tiny to full size while EMERGING from inside chest (Z: positive → 0)
+      t = Math.min(this._rewardElapsed / REWARD_SQUEEZE_DUR, 1);
       et = this._easeOut(t);
       sz = REWARD_SQUEEZE_START_SZ + (REWARD_SQUEEZE_END_SZ - REWARD_SQUEEZE_START_SZ) * et;
-      y  = REWARD_SQUEEZE_START_Y + 0.2 * et;  // small upward nudge as it exits
+      y = REWARD_SQUEEZE_START_Y + 0.25 * et;  // rises as it emerges
+      z = REWARD_SQUEEZE_START_Z + (REWARD_SQUEEZE_END_Z - REWARD_SQUEEZE_START_Z) * et;  // moves forward from inside
       this._rewardEl.object3D.scale.set(sz, sz, sz);
-      this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " 0");
+      this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
 
       if (t >= 1) { this._rewardPhase = "arc"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "arc") {
-      // Short arc upward and forward
-      t  = Math.min(this._rewardElapsed / REWARD_ARC_DUR, 1);
+      // Short arc upward and forward (continues from Z=0 to negative Z)
+      t = Math.min(this._rewardElapsed / REWARD_ARC_DUR, 1);
       et = this._easeOut(t);
-      var startY = REWARD_SQUEEZE_START_Y + 0.2;
-      y  = startY + (REWARD_ARC_PEAK_Y - startY) * et;
-      z  = REWARD_ARC_FWD_Z * et;
+      var startY = REWARD_SQUEEZE_START_Y + 0.25;
+      y = startY + (REWARD_ARC_PEAK_Y - startY) * et;
+      z = REWARD_SQUEEZE_END_Z + (REWARD_ARC_FWD_Z - REWARD_SQUEEZE_END_Z) * et;  // continues from 0 to negative
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
 
       if (t >= 1) { this._rewardPhase = "fall"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "fall") {
       // Falls down in front — ease-in (gravity feel)
-      t  = Math.min(this._rewardElapsed / REWARD_FALL_DUR, 1);
+      t = Math.min(this._rewardElapsed / REWARD_FALL_DUR, 1);
       var ft = t * t;  // ease-in
-      y  = REWARD_ARC_PEAK_Y + (REWARD_LAND_Y - REWARD_ARC_PEAK_Y) * ft;
-      z  = REWARD_ARC_FWD_Z  + (REWARD_LAND_Z - REWARD_ARC_FWD_Z)  * t;
+      y = REWARD_ARC_PEAK_Y + (REWARD_LAND_Y - REWARD_ARC_PEAK_Y) * ft;
+      z = REWARD_ARC_FWD_Z + (REWARD_LAND_Z - REWARD_ARC_FWD_Z) * t;
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
 
       if (t >= 1) { this._rewardPhase = "bounce"; this._rewardElapsed = 0; }
@@ -260,7 +265,7 @@ AFRAME.registerComponent("chest-spin", {
 
     } else if (this._rewardPhase === "settle") {
       // Gentle float bob — stays here until RETURN_DELAY fires _killReward
-      var bob = Math.sin(this._rewardElapsed * 1.8) * 0.04;
+      var bob = Math.sin(this._rewardElapsed * 1.8) * 0.08;  // Moderate bobbing motion
       this._rewardEl.setAttribute("position",
         "0 " + (REWARD_LAND_Y + bob).toFixed(3) + " " + REWARD_LAND_Z.toFixed(3));
 
@@ -367,7 +372,7 @@ function installCameraFreezeFix() {
     var canvas = scene && scene.canvas;
     if (!canvas) { setTimeout(attachToCanvas, 200); return; }
     canvas.addEventListener("touchstart", blockIfHit, { capture: true, passive: false });
-    canvas.addEventListener("mousedown",  blockIfHit, { capture: true, passive: false });
+    canvas.addEventListener("mousedown", blockIfHit, { capture: true, passive: false });
   }
   if (scene.hasLoaded) attachToCanvas();
   else scene.addEventListener("loaded", attachToCanvas);
@@ -389,7 +394,7 @@ function playBackgroundMusic() {
   if (p) p.catch(function () {
     function ong() { _bgAudio.play(); }
     document.addEventListener("touchstart", ong, { once: true });
-    document.addEventListener("click",      ong, { once: true });
+    document.addEventListener("click", ong, { once: true });
   });
 }
 
@@ -413,14 +418,16 @@ function renderPlaces() {
     entity.setAttribute("class", "clickable");
 
     // ── Hitbox ──────────────────────────────────────────────────────────────
+    // Properly sized hitbox matching the scaled chest model (4.5 x 2.0 x 2.8)
     var hitbox = document.createElement("a-box");
-    hitbox.setAttribute("width",       1.2);
-    hitbox.setAttribute("height",      1.0);
-    hitbox.setAttribute("depth",       1.0);
-    hitbox.setAttribute("position",    "0 0.5 0");
-    hitbox.setAttribute("opacity",     0);
+    hitbox.setAttribute("width", 2.5);    // Wider to match scaled chest (was 1.2)
+    hitbox.setAttribute("height", 1.8);   // Taller to match scaled chest (was 1.0)
+    hitbox.setAttribute("depth", 2.0);    // Deeper to match scaled chest (was 1.0)
+    hitbox.setAttribute("position", "0 0.9 0");  // Center vertically on chest (was 0 0.5 0)
+    hitbox.setAttribute("opacity", 0);
     hitbox.setAttribute("transparent", true);
-    hitbox.setAttribute("class",       "clickable");
+    hitbox.setAttribute("class", "clickable");
+    hitbox.setAttribute("material", "shader: flat; side: double;");  // Ensure both sides are clickable
 
     hitbox.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -439,13 +446,13 @@ function renderPlaces() {
     // visible even though it's spatially inside the model.
     // renderOrder:999 ensures it draws after all opaque geometry.
     var glowEl = document.createElement("a-image");
-    glowEl.setAttribute("src",      GLOW_URL);
-    glowEl.setAttribute("width",    GLOW_LOCAL_SZ);
-    glowEl.setAttribute("height",   GLOW_LOCAL_SZ);
-    glowEl.setAttribute("position", "0 " + GLOW_LOCAL_Y + " 0.05");
-    glowEl.setAttribute("opacity",  0);
-    glowEl.setAttribute("visible",  false);
-    glowEl.setAttribute("look-at",  "[gps-camera]");
+    glowEl.setAttribute("src", GLOW_URL);
+    glowEl.setAttribute("width", GLOW_LOCAL_SZ);
+    glowEl.setAttribute("height", GLOW_LOCAL_SZ);
+    glowEl.setAttribute("position", "0 " + GLOW_LOCAL_Y + " " + GLOW_LOCAL_Z);
+    glowEl.setAttribute("opacity", 0);
+    glowEl.setAttribute("visible", false);
+    glowEl.setAttribute("look-at", "[gps-camera]");
     // depthTest:false is the key — makes it visible through the chest mesh
     glowEl.setAttribute("material",
       "src:" + GLOW_URL +
@@ -453,13 +460,13 @@ function renderPlaces() {
 
     // ── Reward — starts inside chest, squeezes out, bounces in front ────────
     var rewardEl = document.createElement("a-image");
-    rewardEl.setAttribute("src",      REWARD_URL);
-    rewardEl.setAttribute("width",    REWARD_SQUEEZE_END_SZ);
-    rewardEl.setAttribute("height",   REWARD_SQUEEZE_END_SZ);
+    rewardEl.setAttribute("src", REWARD_URL);
+    rewardEl.setAttribute("width", REWARD_SQUEEZE_END_SZ);
+    rewardEl.setAttribute("height", REWARD_SQUEEZE_END_SZ);
     rewardEl.setAttribute("position", "0 " + REWARD_SQUEEZE_START_Y + " 0");
-    rewardEl.setAttribute("opacity",  0);
-    rewardEl.setAttribute("visible",  false);
-    rewardEl.setAttribute("look-at",  "[gps-camera]");
+    rewardEl.setAttribute("opacity", 0);
+    rewardEl.setAttribute("visible", false);
+    rewardEl.setAttribute("look-at", "[gps-camera]");
     // Also depthTest:false so it's visible while still inside the chest mesh
     rewardEl.setAttribute("material",
       "src:" + REWARD_URL +
@@ -505,10 +512,10 @@ window.onload = function () {
         renderPlaces();
       },
       function (err) {
-        if      (err.code === 1) updateGPSStatus("❌ Permission denied.");
+        if (err.code === 1) updateGPSStatus("❌ Permission denied.");
         else if (err.code === 2) { updateGPSStatus("⚠️ Position unavailable – retrying…"); setTimeout(startWatch, 3000); }
-        else if (err.code === 3) { updateGPSStatus("⏳ GPS timeout – retrying…");          setTimeout(startWatch, 1000); }
-        else                       updateGPSStatus("❌ GPS error: " + err.message);
+        else if (err.code === 3) { updateGPSStatus("⏳ GPS timeout – retrying…"); setTimeout(startWatch, 1000); }
+        else updateGPSStatus("❌ GPS error: " + err.message);
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }
     );
