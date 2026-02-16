@@ -1,57 +1,58 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-
-<head>
-    <meta charset='utf-8'>
-    <meta http-equiv='X-UA-Compatible' content='IE=edge'>
-    <title>GeoAR.js demo</title>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>GeoAR.js Treasure Hunt</title>
     <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/3.4.5/aframe/build/aframe-ar.js"></script>
     <link rel="stylesheet" type="text/css" href="./style.css" />
     <style>
-        body {
-            margin: 0;
-            overflow: hidden;
-            font-family: 'Courier New', monospace;
-        }
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: "Courier New", monospace;
+      }
 
-        a-scene {
-            width: 100vw;
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: 0;
-        }
+      a-scene {
+        width: 100vw;
+        height: 100vh;
+        position: fixed;
+        top: 0;
+        left: 0;
+      }
 
-        #gps-status {
-            position: fixed;
-            top: 16px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.7);
-            color: #ffcc00;
-            padding: 8px 16px;
-            border-radius: 6px;
-            font-size: 13px;
-            z-index: 999;
-            border: 1px solid #ffcc00;
-            text-align: center;
-            white-space: nowrap;
-        }
+      #gps-status {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.7);
+        color: #ffcc00;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        z-index: 999;
+        border: 1px solid #ffcc00;
+        text-align: center;
+        white-space: nowrap;
+      }
     </style>
-</head>
+  </head>
 
-<body style='margin: 0; overflow: hidden;'>
+  <body style="margin: 0; overflow: hidden">
     <div id="gps-status">📡 Acquiring GPS...</div>
 
     <a-scene
-        vr-mode-ui='enabled: false'
-        embedded
-        arjs='sourceType: webcam; debugUIEnabled: false;'>
-        <a-camera gps-camera rotation-reader></a-camera>
+      vr-mode-ui="enabled: false"
+      embedded
+      arjs="sourceType: webcam; debugUIEnabled: false;"
+      cursor="rayOrigin: mouse"
+      raycaster="objects: .clickable; interval: 0;"
+    >
+      <a-camera gps-camera="simulateLatitude: 28.412001; simulateLongitude: 77.109240;" rotation-reader></a-camera>
     </a-scene>
 
     <script src="./script.js"></script>
-</body>
-
+  </body>
 </html>
