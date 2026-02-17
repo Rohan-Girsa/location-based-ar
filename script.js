@@ -8,10 +8,11 @@ var PLACES = [
   { name: "Chest 7", lat: 28.632479, lng: 77.086509 },
   { name: "Chest 8", lat: 28.681455, lng: 77.054366 },
   { name: "Chest 9", lat: 28.816395, lng: 84.46389 },
+  { name: "Chest 10", lat: 28.436349, lng: 77.040305 },
 ];
 
 var MODEL_URL = "./assets/treasure-chest/tc-2.glb";
-var MODEL_SCALE = "4.5 2.0 2.8";
+var MODEL_SCALE = "3.5 1.8 2.3";
 var MUSIC_URL = "./assets/background.mp3";
 var GLOW_URL = "./assets/yellow-glow.png";
 var REWARD_URL = "./assets/reward.png";
@@ -29,34 +30,35 @@ var RETURN_DELAY = 5.0;   // reward visible for 5 seconds before chest returns
 // depthTest:false makes it render ON TOP of the chest walls so it's visible
 // inside the chest box. Position in model-local units (before entity scale).
 // MODEL_SCALE y=2.0 → local Y 0.25 × 2.0 = 0.5 world units = mid-chest height.
-var GLOW_LOCAL_Y = 0.25;    // model-local Y: centre of chest interior
-var GLOW_LOCAL_Z = 0.2;     // slightly back inside the chest
-var GLOW_LOCAL_SZ = 0.85;   // bigger glow (was 0.55)
-var GLOW_FADE_IN = 0.4;
+var GLOW_LOCAL_Y = 1.0;    // model-local Y: centre of chest interior
+var GLOW_LOCAL_Z = -0.25;     // slightly back inside the chest
+var GLOW_LOCAL_SZ = 1.1;   // bigger glow (was 0.55)
+var GLOW_FADE_IN = 0.08;
 var GLOW_FADE_OUT = 0.5;
 
 // ── Reward config (model-local units) ────────────────────────────────────────
 // Phase 1 "squeeze":  starts DEEP INSIDE chest (positive Z), grows and emerges forward
-var REWARD_SQUEEZE_START_Y = 0.15;   // Y inside chest cavity (model-local)
-var REWARD_SQUEEZE_START_Z = 0.35;   // START INSIDE: positive Z = inside/behind chest front
-var REWARD_SQUEEZE_END_Z = 0;        // END AT: chest opening (Z=0)
-var REWARD_SQUEEZE_START_SZ = 0.05;  // starts tiny (squeeze feel)
-var REWARD_SQUEEZE_END_SZ = 1.1;     // Reduced size: more reasonable (was 1.6)
-var REWARD_SQUEEZE_DUR = 0.6;        // seconds to grow and emerge from chest
+var REWARD_SQUEEZE_START_Y = 0.50;   // Y inside chest cavity (model-local)
+var REWARD_SQUEEZE_START_Z = -0.45;   // START INSIDE: positive Z = inside/behind chest front
+var REWARD_SQUEEZE_END_Z = 0.2;        // END AT: chest opening (Z=0)
+var REWARD_SQUEEZE_START_SZ = 0.01;  // starts tiny (squeeze feel)
+var REWARD_SQUEEZE_END_SY = 0.48
+var REWARD_SQUEEZE_END_SZ = 1.15;     // Reduced size: more reasonable (was 1.6)
+var REWARD_SQUEEZE_DUR = 0.9;        // seconds to grow and emerge from chest
 
 // Phase 2 "arc":  pops upward in a small arc and continues forward
-var REWARD_ARC_PEAK_Y = 1.3;         // how high it arcs (model-local)
-var REWARD_ARC_FWD_Z = -0.4;         // forward (toward camera) at peak
-var REWARD_ARC_DUR = 0.45;           // seconds to reach peak
+var REWARD_ARC_PEAK_Y = 0.50;         // how high it arcs (model-local)
+var REWARD_ARC_FWD_Z = 0.2;         // forward (toward camera) at peak
+var REWARD_ARC_DUR = 0.01;           // seconds to reach peak
 
 // Phase 3 "fall":  drops down to ground in front of chest
-var REWARD_LAND_Y = 0.25;            // above ground to remain visible
-var REWARD_LAND_Z = -0.8;            // in front of chest (toward camera)
-var REWARD_FALL_DUR = 0.35;
+var REWARD_LAND_Y = 0.50;            // above ground to remain visible
+var REWARD_LAND_Z = -0.5;            // in front of chest (toward camera)
+var REWARD_FALL_DUR = 0.01;
 
 // Phase 4 "bounce": one quick bounce
-var REWARD_BOUNCE_H = 0.3;
-var REWARD_BOUNCE_DUR = 0.28;
+var REWARD_BOUNCE_H = 0.0;
+var REWARD_BOUNCE_DUR = 0.01;
 
 // Phase 5 "settle": gentle bob while reward is visible
 // stays until RETURN_DELAY fires
@@ -201,7 +203,7 @@ AFRAME.registerComponent("chest-spin", {
     this._rewardPhase = "squeeze";
     this._rewardElapsed = 0;
     this._rewardEl.setAttribute("visible", true);
-    this._rewardEl.setAttribute("opacity", 1);
+    this._rewardEl.setAttribute("opacity", 0);
     this._rewardEl.object3D.scale.set(
       REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ);
     // START DEEP INSIDE chest cavity at positive Z
@@ -228,7 +230,9 @@ AFRAME.registerComponent("chest-spin", {
       sz = REWARD_SQUEEZE_START_SZ + (REWARD_SQUEEZE_END_SZ - REWARD_SQUEEZE_START_SZ) * et;
       y = REWARD_SQUEEZE_START_Y + 0.25 * et;  // rises as it emerges
       z = REWARD_SQUEEZE_START_Z + (REWARD_SQUEEZE_END_Z - REWARD_SQUEEZE_START_Z) * et;  // moves forward from inside
+      var op = Math.min(et * 2.5, 1);
       this._rewardEl.object3D.scale.set(sz, sz, sz);
+      this._rewardEl.setAttribute("opacity", op);
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
 
       if (t >= 1) { this._rewardPhase = "arc"; this._rewardElapsed = 0; }
@@ -313,7 +317,7 @@ AFRAME.registerComponent("chest-spin", {
           if (self._state === "playing" || self._state === "waiting") {
             self._startReward();
           }
-        }, 350);
+        }, 1200);
       }
       return;
     }
@@ -462,7 +466,7 @@ function renderPlaces() {
     var rewardEl = document.createElement("a-image");
     rewardEl.setAttribute("src", REWARD_URL);
     rewardEl.setAttribute("width", REWARD_SQUEEZE_END_SZ);
-    rewardEl.setAttribute("height", REWARD_SQUEEZE_END_SZ);
+    rewardEl.setAttribute("height", REWARD_SQUEEZE_END_SY);
     rewardEl.setAttribute("position", "0 " + REWARD_SQUEEZE_START_Y + " 0");
     rewardEl.setAttribute("opacity", 0);
     rewardEl.setAttribute("visible", false);
