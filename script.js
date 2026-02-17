@@ -30,7 +30,7 @@ var RETURN_DELAY = 5.0;   // reward visible for 5 seconds before chest returns
 // depthTest:false makes it render ON TOP of the chest walls so it's visible
 // inside the chest box. Position in model-local units (before entity scale).
 // MODEL_SCALE y=2.0 → local Y 0.25 × 2.0 = 0.5 world units = mid-chest height.
-var GLOW_LOCAL_Y = 1.0;    // model-local Y: centre of chest interior
+var GLOW_LOCAL_Y = 1.1;    // model-local Y: centre of chest interior
 var GLOW_LOCAL_Z = -0.25;     // slightly back inside the chest
 var GLOW_LOCAL_SZ = 1.1;   // bigger glow (was 0.55)
 var GLOW_FADE_IN = 0.08;
