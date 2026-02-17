@@ -484,7 +484,7 @@ function renderPlaces() {
     setTimeout(function () {
       var spinComp = entity.components["chest-spin"];
       if (spinComp) {
-        spinComp.setGlow(glowEl);
+        // spinComp.setGlow(glowEl);
         spinComp.setReward(rewardEl);
         console.log("[renderPlaces] sprites wired:", place.name);
       }
