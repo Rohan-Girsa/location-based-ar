@@ -17,6 +17,11 @@ var MUSIC_URL = "./assets/background.mp3";
 var GLOW_URL = "./assets/yellow-glow.png";
 var REWARD_URL = "./assets/reward.png";
 
+// ── Prize config ──────────────────────────────────────────────────────────────
+var PRIZES = ["Airtime 10", "Airtime 30", "10 Mb Data", "50 Mb Data", "You've won a pen"];
+var LOSE_MESSAGE = "Better Luck Next Time!";
+var WIN_PROBABILITY = 0.30;
+
 var ANIM_INDEX = 0;
 var ANIM_START_TIME = 0.75;
 var ANIM_END_TIME = null;
@@ -24,47 +29,98 @@ var ANIM_END_TIME = null;
 var SPIN_SPEED = 0.01;
 var ZOOM_DISTANCE = 8.5;
 var ZOOM_DURATION = 0.6;
-var RETURN_DELAY = 5.0;   // reward visible for 5 seconds before chest returns
+var RETURN_DELAY = 5.0;
 
 // ── Glow config ───────────────────────────────────────────────────────────────
-// depthTest:false makes it render ON TOP of the chest walls so it's visible
-// inside the chest box. Position in model-local units (before entity scale).
-// MODEL_SCALE y=2.0 → local Y 0.25 × 2.0 = 0.5 world units = mid-chest height.
-var GLOW_LOCAL_Y = 1.1;    // model-local Y: centre of chest interior
-var GLOW_LOCAL_Z = -0.25;     // slightly back inside the chest
-var GLOW_LOCAL_SZ = 1.1;   // bigger glow (was 0.55)
+var GLOW_LOCAL_Y = 1.1;
+var GLOW_LOCAL_Z = -0.25;
+var GLOW_LOCAL_SZ = 1.1;
 var GLOW_FADE_IN = 0.08;
 var GLOW_FADE_OUT = 0.5;
 
 // ── Reward config (model-local units) ────────────────────────────────────────
-// Phase 1 "squeeze":  starts DEEP INSIDE chest (positive Z), grows and emerges forward
-var REWARD_SQUEEZE_START_Y = 0.50;   // Y inside chest cavity (model-local)
-var REWARD_SQUEEZE_START_Z = -0.45;   // START INSIDE: positive Z = inside/behind chest front
-var REWARD_SQUEEZE_END_Z = 0.2;        // END AT: chest opening (Z=0)
-var REWARD_SQUEEZE_START_SZ = 0.01;  // starts tiny (squeeze feel)
-var REWARD_SQUEEZE_END_SY = 0.48
-var REWARD_SQUEEZE_END_SZ = 1.15;     // Reduced size: more reasonable (was 1.6)
-var REWARD_SQUEEZE_DUR = 0.9;        // seconds to grow and emerge from chest
+var REWARD_SQUEEZE_START_Y = 0.50;
+var REWARD_SQUEEZE_START_Z = -0.45;
+var REWARD_SQUEEZE_END_Z = 0.2;
+var REWARD_SQUEEZE_START_SZ = 0.01;
+var REWARD_SQUEEZE_END_SY = 0.48;
+var REWARD_SQUEEZE_END_SZ = 1.20;
+var REWARD_SQUEEZE_DUR = 0.9;
 
-// Phase 2 "arc":  pops upward in a small arc and continues forward
-var REWARD_ARC_PEAK_Y = 0.50;         // how high it arcs (model-local)
-var REWARD_ARC_FWD_Z = 0.2;         // forward (toward camera) at peak
-var REWARD_ARC_DUR = 0.01;           // seconds to reach peak
+var REWARD_ARC_PEAK_Y = 0.50;
+var REWARD_ARC_FWD_Z = 0.2;
+var REWARD_ARC_DUR = 0.01;
 
-// Phase 3 "fall":  drops down to ground in front of chest
-var REWARD_LAND_Y = 0.50;            // above ground to remain visible
-var REWARD_LAND_Z = -0.5;            // in front of chest (toward camera)
+var REWARD_LAND_Y = 0.50;
+var REWARD_LAND_Z = -0.5;
 var REWARD_FALL_DUR = 0.01;
 
-// Phase 4 "bounce": one quick bounce
 var REWARD_BOUNCE_H = 0.0;
 var REWARD_BOUNCE_DUR = 0.01;
 
-// Phase 5 "settle": gentle bob while reward is visible
-// stays until RETURN_DELAY fires
-
-// Phase 6 "fadeOut"
 var REWARD_FADEOUT_DUR = 0.5;
+
+// ── Canvas texture: draws reward.png + prize text baked in ───────────────────
+// Returns a data-URL string you can use as the src of an <a-image>.
+// The reward image is loaded once and cached.
+function buildRewardCanvas(prizeText, callback) {
+  var W = 512, H = 256;
+  var PAD = 24; // horizontal padding so text never touches edges
+  var MAX_W = W - PAD * 2;
+
+  // Shrinks font until text fits within MAX_W, returns final font string
+  function fitFont(ctx, text, maxSize, minSize) {
+    for (var size = maxSize; size >= minSize; size -= 2) {
+      ctx.font = "bold " + size + "px Arial";
+      if (ctx.measureText(text).width <= MAX_W) return ctx.font;
+    }
+    return "bold " + minSize + "px Arial"; // still clipped but at min size
+  }
+
+  function draw() {
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext("2d");
+
+    // Clip to canvas bounds so nothing ever overflows
+    ctx.beginPath();
+    ctx.rect(PAD, 0, MAX_W, H);
+    ctx.clip();
+
+    // Fully transparent background — only text is drawn
+    ctx.clearRect(0, 0, W, H);
+
+    var isWin = prizeText !== LOSE_MESSAGE;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    // Text shadow for readability against any background
+    ctx.shadowColor = "rgba(0,0,0,0.9)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetX = 2;
+    ctx.shadowOffsetY = 2;
+
+    if (isWin) {
+      // "YOU WON" line — fixed size, always fits
+      ctx.font = fitFont(ctx, "🎉 YOU WON!", 44, 18);
+      ctx.fillStyle = "#FFD700";
+      ctx.fillText("🎉 YOU WON!", W / 2, H / 2 - 30);
+      // Prize value — shrink to fit
+      ctx.font = fitFont(ctx, prizeText, 52, 18);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(prizeText, W / 2, H / 2 + 36);
+    } else {
+      // Lose message — shrink to fit
+      ctx.font = fitFont(ctx, prizeText, 40, 18);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(prizeText, W / 2, H / 2);
+    }
+
+    callback(canvas.toDataURL("image/png"));
+  }
+
+  draw();
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 AFRAME.registerComponent("chest-spin", {
@@ -85,6 +141,8 @@ AFRAME.registerComponent("chest-spin", {
 
     self._glowEl = null;
     self._rewardEl = null;
+    self._rewardOverlayEl = null;
+    self._currentPrize = null;
 
     self._glowPhase = "off";
     self._glowElapsed = 0;
@@ -121,7 +179,18 @@ AFRAME.registerComponent("chest-spin", {
   },
 
   setGlow: function (el) { this._glowEl = el; },
-  setReward: function (el) { this._rewardEl = el; },
+  setReward: function (el, overlayEl) {
+    this._rewardEl = el;
+    this._rewardOverlayEl = overlayEl || null;
+  },
+
+  // ── Prize selection ───────────────────────────────────────────────────────
+  _selectPrize: function () {
+    if (Math.random() < WIN_PROBABILITY) {
+      return PRIZES[Math.floor(Math.random() * PRIZES.length)];
+    }
+    return LOSE_MESSAGE;
+  },
 
   // ─────────────────────────────────────────────────────────────────────────
   activate: function () {
@@ -133,6 +202,15 @@ AFRAME.registerComponent("chest-spin", {
     var scene = document.querySelector("a-scene");
     var camera = scene && scene.camera;
     if (!camera) return;
+
+    // Pick prize and set canvas text on the overlay (reward.png stays untouched)
+    this._currentPrize = this._selectPrize();
+    console.log("[chest-spin] Prize:", this._currentPrize);
+    var overlayEl = this._rewardOverlayEl;
+    var prize = this._currentPrize;
+    buildRewardCanvas(prize, function (dataUrl) {
+      if (overlayEl) overlayEl.setAttribute("src", dataUrl);
+    });
 
     this._localOrigin = el.object3D.position.clone();
 
@@ -183,7 +261,6 @@ AFRAME.registerComponent("chest-spin", {
       if (op >= 1) { this._glowPhase = "hold"; this._glowElapsed = 0; }
 
     } else if (this._glowPhase === "hold") {
-      // pulse between 0.6 and 1.0
       var pulse = 0.6 + 0.4 * Math.abs(Math.sin(this._glowElapsed * 2.5));
       this._glowEl.setAttribute("opacity", pulse);
 
@@ -206,9 +283,16 @@ AFRAME.registerComponent("chest-spin", {
     this._rewardEl.setAttribute("opacity", 0);
     this._rewardEl.object3D.scale.set(
       REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ);
-    // START DEEP INSIDE chest cavity at positive Z
     this._rewardEl.setAttribute("position",
       "0 " + REWARD_SQUEEZE_START_Y + " " + REWARD_SQUEEZE_START_Z);
+    if (this._rewardOverlayEl) {
+      this._rewardOverlayEl.setAttribute("visible", true);
+      this._rewardOverlayEl.setAttribute("opacity", 0);
+      this._rewardOverlayEl.object3D.scale.set(
+        REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ, REWARD_SQUEEZE_START_SZ);
+      this._rewardOverlayEl.setAttribute("position",
+        "0 " + REWARD_SQUEEZE_START_Y + " " + (REWARD_SQUEEZE_START_Z + 0.01));
+    }
   },
 
   _killReward: function () {
@@ -224,34 +308,36 @@ AFRAME.registerComponent("chest-spin", {
     var t, et, y, z, sz;
 
     if (this._rewardPhase === "squeeze") {
-      // Grows from tiny to full size while EMERGING from inside chest (Z: positive → 0)
       t = Math.min(this._rewardElapsed / REWARD_SQUEEZE_DUR, 1);
       et = this._easeOut(t);
       sz = REWARD_SQUEEZE_START_SZ + (REWARD_SQUEEZE_END_SZ - REWARD_SQUEEZE_START_SZ) * et;
-      y = REWARD_SQUEEZE_START_Y + 0.25 * et;  // rises as it emerges
-      z = REWARD_SQUEEZE_START_Z + (REWARD_SQUEEZE_END_Z - REWARD_SQUEEZE_START_Z) * et;  // moves forward from inside
+      y = REWARD_SQUEEZE_START_Y + 0.25 * et;
+      z = REWARD_SQUEEZE_START_Z + (REWARD_SQUEEZE_END_Z - REWARD_SQUEEZE_START_Z) * et;
       var op = Math.min(et * 2.5, 1);
       this._rewardEl.object3D.scale.set(sz, sz, sz);
       this._rewardEl.setAttribute("opacity", op);
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
+      if (this._rewardOverlayEl) {
+        this._rewardOverlayEl.object3D.scale.set(sz, sz, sz);
+        this._rewardOverlayEl.setAttribute("opacity", op);
+        this._rewardOverlayEl.setAttribute("position", "0 " + y.toFixed(3) + " " + (parseFloat(z) + 0.01).toFixed(3));
+      }
 
       if (t >= 1) { this._rewardPhase = "arc"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "arc") {
-      // Short arc upward and forward (continues from Z=0 to negative Z)
       t = Math.min(this._rewardElapsed / REWARD_ARC_DUR, 1);
       et = this._easeOut(t);
       var startY = REWARD_SQUEEZE_START_Y + 0.25;
       y = startY + (REWARD_ARC_PEAK_Y - startY) * et;
-      z = REWARD_SQUEEZE_END_Z + (REWARD_ARC_FWD_Z - REWARD_SQUEEZE_END_Z) * et;  // continues from 0 to negative
+      z = REWARD_SQUEEZE_END_Z + (REWARD_ARC_FWD_Z - REWARD_SQUEEZE_END_Z) * et;
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
 
       if (t >= 1) { this._rewardPhase = "fall"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "fall") {
-      // Falls down in front — ease-in (gravity feel)
       t = Math.min(this._rewardElapsed / REWARD_FALL_DUR, 1);
-      var ft = t * t;  // ease-in
+      var ft = t * t;
       y = REWARD_ARC_PEAK_Y + (REWARD_LAND_Y - REWARD_ARC_PEAK_Y) * ft;
       z = REWARD_ARC_FWD_Z + (REWARD_LAND_Z - REWARD_ARC_FWD_Z) * t;
       this._rewardEl.setAttribute("position", "0 " + y.toFixed(3) + " " + z.toFixed(3));
@@ -259,7 +345,6 @@ AFRAME.registerComponent("chest-spin", {
       if (t >= 1) { this._rewardPhase = "bounce"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "bounce") {
-      // One quick bounce (sine arch up then back down)
       t = Math.min(this._rewardElapsed / REWARD_BOUNCE_DUR, 1);
       y = REWARD_LAND_Y + REWARD_BOUNCE_H * Math.sin(t * Math.PI);
       this._rewardEl.setAttribute("position",
@@ -268,19 +353,23 @@ AFRAME.registerComponent("chest-spin", {
       if (t >= 1) { this._rewardPhase = "settle"; this._rewardElapsed = 0; }
 
     } else if (this._rewardPhase === "settle") {
-      // Gentle float bob — stays here until RETURN_DELAY fires _killReward
-      var bob = Math.sin(this._rewardElapsed * 1.8) * 0.08;  // Moderate bobbing motion
+      var bob = Math.sin(this._rewardElapsed * 1.8) * 0.08;
       this._rewardEl.setAttribute("position",
         "0 " + (REWARD_LAND_Y + bob).toFixed(3) + " " + REWARD_LAND_Z.toFixed(3));
+      if (this._rewardOverlayEl) {
+        this._rewardOverlayEl.setAttribute("position",
+          "0 " + (REWARD_LAND_Y + bob).toFixed(3) + " " + (REWARD_LAND_Z + 0.01).toFixed(3));
+      }
 
     } else if (this._rewardPhase === "fadeOut") {
       var op = 1 - Math.min(this._rewardElapsed / REWARD_FADEOUT_DUR, 1);
       this._rewardEl.setAttribute("opacity", op);
+      if (this._rewardOverlayEl) this._rewardOverlayEl.setAttribute("opacity", op);
       if (op <= 0) {
         this._rewardEl.setAttribute("visible", false);
-        // reset scale for next use
         this._rewardEl.object3D.scale.set(
           REWARD_SQUEEZE_END_SZ, REWARD_SQUEEZE_END_SZ, REWARD_SQUEEZE_END_SZ);
+        if (this._rewardOverlayEl) this._rewardOverlayEl.setAttribute("visible", false);
         this._rewardPhase = "off";
       }
     }
@@ -311,7 +400,6 @@ AFRAME.registerComponent("chest-spin", {
         this._action.play();
         this._startGlow();
 
-        // Reward squeezes out shortly after lid starts opening
         var self = this;
         setTimeout(function () {
           if (self._state === "playing" || self._state === "waiting") {
@@ -422,16 +510,15 @@ function renderPlaces() {
     entity.setAttribute("class", "clickable");
 
     // ── Hitbox ──────────────────────────────────────────────────────────────
-    // Properly sized hitbox matching the scaled chest model (4.5 x 2.0 x 2.8)
     var hitbox = document.createElement("a-box");
-    hitbox.setAttribute("width", 2.5);    // Wider to match scaled chest (was 1.2)
-    hitbox.setAttribute("height", 1.8);   // Taller to match scaled chest (was 1.0)
-    hitbox.setAttribute("depth", 2.0);    // Deeper to match scaled chest (was 1.0)
-    hitbox.setAttribute("position", "0 0.9 0");  // Center vertically on chest (was 0 0.5 0)
+    hitbox.setAttribute("width", 2.5);
+    hitbox.setAttribute("height", 1.8);
+    hitbox.setAttribute("depth", 2.0);
+    hitbox.setAttribute("position", "0 0.9 0");
     hitbox.setAttribute("opacity", 0);
     hitbox.setAttribute("transparent", true);
     hitbox.setAttribute("class", "clickable");
-    hitbox.setAttribute("material", "shader: flat; side: double;");  // Ensure both sides are clickable
+    hitbox.setAttribute("material", "shader: flat; side: double;");
 
     hitbox.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -445,10 +532,7 @@ function renderPlaces() {
       else console.warn("[hitbox] chest-spin not found");
     });
 
-    // ── Glow — INSIDE chest, punches through walls via depthTest:false ──────
-    // depthTest:false means it renders on top of the chest geometry so it's
-    // visible even though it's spatially inside the model.
-    // renderOrder:999 ensures it draws after all opaque geometry.
+    // ── Glow ─────────────────────────────────────────────────────────────────
     var glowEl = document.createElement("a-image");
     glowEl.setAttribute("src", GLOW_URL);
     glowEl.setAttribute("width", GLOW_LOCAL_SZ);
@@ -457,12 +541,11 @@ function renderPlaces() {
     glowEl.setAttribute("opacity", 0);
     glowEl.setAttribute("visible", false);
     glowEl.setAttribute("look-at", "[gps-camera]");
-    // depthTest:false is the key — makes it visible through the chest mesh
     glowEl.setAttribute("material",
       "src:" + GLOW_URL +
       "; transparent:true; depthTest:false; blending:additive; renderOrder:999;");
 
-    // ── Reward — starts inside chest, squeezes out, bounces in front ────────
+    // ── Reward background image (reward.png — never changes) ─────────────────
     var rewardEl = document.createElement("a-image");
     rewardEl.setAttribute("src", REWARD_URL);
     rewardEl.setAttribute("width", REWARD_SQUEEZE_END_SZ);
@@ -471,21 +554,32 @@ function renderPlaces() {
     rewardEl.setAttribute("opacity", 0);
     rewardEl.setAttribute("visible", false);
     rewardEl.setAttribute("look-at", "[gps-camera]");
-    // Also depthTest:false so it's visible while still inside the chest mesh
     rewardEl.setAttribute("material",
       "src:" + REWARD_URL +
       "; transparent:true; depthTest:false; renderOrder:1000;");
 
+    // ── Reward text overlay (transparent canvas with prize text on top) ───────
+    var rewardOverlayEl = document.createElement("a-image");
+    rewardOverlayEl.setAttribute("width", REWARD_SQUEEZE_END_SZ);
+    rewardOverlayEl.setAttribute("height", REWARD_SQUEEZE_END_SY);
+    rewardOverlayEl.setAttribute("position", "0 " + REWARD_SQUEEZE_START_Y + " 0.01");
+    rewardOverlayEl.setAttribute("opacity", 0);
+    rewardOverlayEl.setAttribute("visible", false);
+    rewardOverlayEl.setAttribute("look-at", "[gps-camera]");
+    rewardOverlayEl.setAttribute("material",
+      "transparent:true; depthTest:false; renderOrder:1001;");
+
     entity.appendChild(hitbox);
     entity.appendChild(glowEl);
     entity.appendChild(rewardEl);
+    entity.appendChild(rewardOverlayEl);
     scene.appendChild(entity);
 
     setTimeout(function () {
       var spinComp = entity.components["chest-spin"];
       if (spinComp) {
         // spinComp.setGlow(glowEl);
-        spinComp.setReward(rewardEl);
+        spinComp.setReward(rewardEl, rewardOverlayEl);
         console.log("[renderPlaces] sprites wired:", place.name);
       }
     }, 200);
